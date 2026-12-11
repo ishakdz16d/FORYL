@@ -1,32 +1,28 @@
--- Blox Fruits Combined Script: Auto Farm + Fruit ESP + Kill Aura + Auto Raid (< 1M Fruits)
+-- Blox Fruits Combined Script + Simple Toggle UI (Luau)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local VirtualInputManager = game:GetService("VirtualInputManager")
 
 local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
 
 local Config = {
-    -- Auto Farm
     AutoFarmEnabled = true,
-    WeaponName = "", -- اتركه فارغاً أو ضع اسم السلاح/الفاكهة مثلاً "Magma-Magma" أو "Sanguine Art"
+    WeaponName = "", -- مثال: "Magma-Magma" أو "Sanguine Art" أو اتركه فارغاً
     HeightOffset = 18,
     OrbitRadius = 4,
     OrbitSpeed = 3,
 
-    -- Fruit ESP
     FruitESPEnabled = true,
     NotifyOnFruitSpawn = true,
 
-    -- Kill Aura
-    KillAuraEnabled = true,
+    KillAuraEnabled = false,
     KillAuraRange = 65,
 
-    -- Auto Raid & Weak Fruits (< 1,000,000)
     AutoRaidEnabled = false,
     MaxWeakFruitValue = 999999,
 
-    -- Combat / Skills
     Skills = { "V", "Z", "X", "C" },
     SkillCooldown = 1.1,
     UseM1 = true
@@ -49,8 +45,7 @@ local FruitValues = {
     ["Light"] = 650000,
     ["Rubber"] = 750000,
     ["Barrier"] = 800000,
-    ["Ghost"] = 940000,
-    ["Magma"] = 960000
+    ["Ghost"] = 940000
 }
 
 local trackedFruits = {}
@@ -122,7 +117,6 @@ local function getNearestEnemy()
     return closest
 end
 
--- فرز الفواكه الأقل من مليون من الشنطة
 local function equipWeakFruit()
     local backpack = player:FindFirstChildOfClass("Backpack")
     if not backpack then return nil end
@@ -143,7 +137,7 @@ local function equipWeakFruit()
     return nil
 end
 
--- كاشف الفواكه (Fruit ESP)
+-- Fruit ESP
 local function isFruitObject(obj)
     if not obj:IsA("Tool") and not obj:IsA("Model") then return false end
     local handle = obj:FindFirstChild("Handle")
@@ -210,7 +204,103 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- حلقة التلفيل والكيل أورا
+-- Simple UI
+local function createToggleUI()
+    local oldGui = playerGui:FindFirstChild("BF_SimplePanel")
+    if oldGui then oldGui:Destroy() end
+
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "BF_SimplePanel"
+    screenGui.ResetOnSpawn = false
+    screenGui.Parent = playerGui
+
+    local mainFrame = Instance.new("Frame")
+    mainFrame.Size = UDim2.new(0, 210, 0, 225)
+    mainFrame.Position = UDim2.new(0, 20, 0.35, 0)
+    mainFrame.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+    mainFrame.BorderSizePixel = 0
+    mainFrame.Active = true
+    mainFrame.Draggable = true
+    mainFrame.Parent = screenGui
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = mainFrame
+
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -36, 0, 32)
+    title.Position = UDim2.new(0, 8, 0, 0)
+    title.BackgroundTransparency = 1
+    title.Text = "Blox Fruits Panel"
+    title.TextColor3 = Color3.fromRGB(255, 255, 255)
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 14
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.Parent = mainFrame
+
+    local minBtn = Instance.new("TextButton")
+    minBtn.Size = UDim2.new(0, 26, 0, 24)
+    minBtn.Position = UDim2.new(1, -30, 0, 4)
+    minBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 52)
+    minBtn.Text = "-"
+    minBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    minBtn.Font = Enum.Font.GothamBold
+    minBtn.TextSize = 14
+    minBtn.Parent = mainFrame
+
+    local listHolder = Instance.new("Frame")
+    listHolder.Size = UDim2.new(1, -16, 1, -40)
+    listHolder.Position = UDim2.new(0, 8, 0, 36)
+    listHolder.BackgroundTransparency = 1
+    listHolder.Parent = mainFrame
+
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 6)
+    layout.Parent = listHolder
+
+    local function makeToggle(text, keyName)
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1, 0, 0, 36)
+        btn.BorderSizePixel = 0
+        btn.Font = Enum.Font.GothamBold
+        btn.TextSize = 13
+        btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        btn.Parent = listHolder
+
+        local bCorner = Instance.new("UICorner")
+        bCorner.CornerRadius = UDim.new(0, 6)
+        bCorner.Parent = btn
+
+        local function refresh()
+            local active = Config[keyName]
+            btn.Text = text .. ": " .. (active and "ON" or "OFF")
+            btn.BackgroundColor3 = active and Color3.fromRGB(34, 139, 87) or Color3.fromRGB(60, 60, 68)
+        end
+
+        refresh()
+        btn.MouseButton1Click:Connect(function()
+            Config[keyName] = not Config[keyName]
+            refresh()
+        end)
+    end
+
+    makeToggle("Auto Farm", "AutoFarmEnabled")
+    makeToggle("Fruit ESP", "FruitESPEnabled")
+    makeToggle("Kill Aura", "KillAuraEnabled")
+    makeToggle("Auto Raid (<1M)", "AutoRaidEnabled")
+
+    local minimized = false
+    minBtn.MouseButton1Click:Connect(function()
+        minimized = not minimized
+        listHolder.Visible = not minimized
+        minBtn.Text = minimized and "+" or "-"
+        mainFrame.Size = minimized and UDim2.new(0, 210, 0, 34) or UDim2.new(0, 210, 0, 225)
+    end)
+end
+
+createToggleUI()
+
+-- Auto Farm & Kill Aura Loop
 task.spawn(function()
     local lastSkillTime = 0
     local angle = 0
@@ -267,7 +357,7 @@ task.spawn(function()
     end
 end)
 
--- حلقة Auto Raid والفواكه الضعيفة (< 1M)
+-- Auto Raid & Weak Fruits (< 1M) Loop
 task.spawn(function()
     while task.wait(1) do
         if not Config.AutoRaidEnabled then continue end
